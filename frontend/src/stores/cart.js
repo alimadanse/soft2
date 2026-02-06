@@ -16,6 +16,13 @@ const normalizeImageUrl = (image) => {
   return `${API_ROOT_URL}${prefix}${image}`;
 };
 
+const getStockValue = (product) => {
+  const stock = Number(product?.stock);
+  return Number.isFinite(stock) ? stock : 0;
+};
+
+const isInStock = (product) => getStockValue(product) > 0;
+
 const sanitizeCartItems = () => {
   try {
     const raw = JSON.parse(localStorage.getItem("cartItems") || "[]");
@@ -92,9 +99,13 @@ export const useCartStore = defineStore("cart", {
         .filter((item) => productMap.has(item.product.id))
         .map((item) => {
           const product = productMap.get(item.product.id);
+          const stock = getStockValue(product);
+          const baseQuantity = Math.max(1, Number(item.quantity) || 1);
+          const quantity = stock > 0 ? Math.min(baseQuantity, stock) : baseQuantity;
           return {
             ...item,
             product,
+            quantity,
             price: Number(product.price || item.price || 0),
           };
         });
@@ -111,11 +122,18 @@ export const useCartStore = defineStore("cart", {
       this.filters = { ...this.filters, ...filters };
     },
     addToCart(product) {
+      if (!isInStock(product)) {
+        return;
+      }
       const existing = this.cartItems.find(
         (item) => item.product.id === product.id
       );
       if (existing) {
-        existing.quantity += 1;
+        const stock = getStockValue(existing.product);
+        if (stock > 0 && existing.quantity >= stock) {
+          return;
+        }
+        existing.quantity = stock > 0 ? Math.min(existing.quantity + 1, stock) : existing.quantity + 1;
         this.persistCart();
         return;
       }
@@ -134,11 +152,11 @@ export const useCartStore = defineStore("cart", {
         return;
       }
       const nextQuantity = Math.max(1, Number(quantity) || 1);
-      const maxStock = Number(item.product?.stock);
-      if (Number.isFinite(maxStock) && maxStock > 0) {
-        item.quantity = Math.min(nextQuantity, maxStock);
+      const maxStock = getStockValue(item.product);
+      if (maxStock <= 0) {
+        item.quantity = 1;
       } else {
-        item.quantity = nextQuantity;
+        item.quantity = Math.min(nextQuantity, maxStock);
       }
       this.persistCart();
     },
@@ -182,7 +200,19 @@ export const useCartStore = defineStore("cart", {
     },
     async placeOrder() {
       if (!this.cartItems.length) {
-        throw new Error("Cart is empty.");
+        throw new Error("سبد خرید خالی است.");
+      }
+      const outOfStockItems = this.cartItems.filter(
+        (item) => getStockValue(item.product) <= 0
+      );
+      if (outOfStockItems.length) {
+        throw new Error("برخی کالاها ناموجود هستند. سبد خرید را به‌روزرسانی کنید.");
+      }
+      const insufficientItems = this.cartItems.filter(
+        (item) => getStockValue(item.product) < item.quantity
+      );
+      if (insufficientItems.length) {
+        throw new Error("موجودی برخی کالاها کافی نیست.");
       }
       const payload = {
         items: this.cartItems.map((item) => ({

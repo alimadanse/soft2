@@ -1,29 +1,36 @@
 <template>
-  <section
-    dir="rtl"
-    lang="fa"
-    class="min-h-screen bg-gradient-to-b from-slate-50 via-white to-amber-50"
-  >
-    <div class="mx-auto w-full max-w-6xl px-6 py-10">
-      <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p class="text-xs uppercase tracking-[0.2em] text-slate-500">
-            کالکشن تازه فصل
+  <section dir="rtl" lang="fa" class="relative min-h-screen overflow-hidden">
+    <div
+      class="pointer-events-none absolute -top-24 left-8 h-56 w-56 rounded-full bg-amber-200/40 blur-3xl"
+    ></div>
+    <div
+      class="pointer-events-none absolute top-24 right-0 h-72 w-72 rounded-full bg-emerald-200/40 blur-3xl"
+    ></div>
+    <div class="mx-auto w-full max-w-6xl px-6 py-12">
+      <div class="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+        <div class="max-w-2xl">
+          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-amber-700">
+            کالکشن منتخب فصل
           </p>
-          <h1 class="mt-2 text-3xl font-semibold text-slate-900 md:text-4xl">
-            پوشاک مدرن برای استایل روزمره
+          <h1 class="mt-3 text-3xl font-semibold text-slate-900 md:text-4xl">
+            لباس‌هایی برای روزمره، رسمی و استایل شخصی شما
           </h1>
-          <p class="mt-2 max-w-xl text-sm text-slate-600">
-            قطعات منتخب با برش‌های مینیمال، بافت‌های لطیف و رنگ‌های قابل
-            استفاده در هر موقعیت.
+          <p class="mt-3 text-sm leading-7 text-slate-600">
+            رنگ‌ها و سایزهای متنوع را ببینید، موجودی را چک کنید و اگر کالا موجود بود،
+            با چند کلیک سبد خریدتان را کامل کنید.
           </p>
+          <div class="mt-6 flex flex-wrap gap-3 text-xs text-slate-600">
+            <span class="rounded-full bg-white/80 px-3 py-1 shadow-sm">ارسال سریع</span>
+            <span class="rounded-full bg-white/80 px-3 py-1 shadow-sm">پیشنهادهای تازه</span>
+            <span class="rounded-full bg-white/80 px-3 py-1 shadow-sm">پیگیری موجودی</span>
+          </div>
         </div>
         <div class="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
           <label class="text-xs font-semibold uppercase text-slate-500">
             دسته‌بندی
             <select
               v-model="selectedCategory"
-              class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+              class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm"
             >
               <option value="">همه</option>
               <option v-for="category in categories" :key="category.id" :value="category.id">
@@ -35,7 +42,7 @@
             سایز
             <select
               v-model="selectedSize"
-              class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+              class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm"
             >
               <option value="">همه</option>
               <option v-for="size in sizes" :key="size" :value="size">
@@ -47,7 +54,13 @@
       </div>
 
       <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <ProductCard v-for="product in cart.filteredProducts" :key="product.id" :product="product" />
+        <ProductCard
+          v-for="(product, index) in cart.filteredProducts"
+          :key="product.id"
+          :product="product"
+          class="animate-fade-up"
+          :style="{ animationDelay: `${index * 60}ms` }"
+        />
       </div>
     </div>
   </section>
