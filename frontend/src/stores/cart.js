@@ -133,7 +133,8 @@ export const useCartStore = defineStore("cart", {
         if (stock > 0 && existing.quantity >= stock) {
           return;
         }
-        existing.quantity = stock > 0 ? Math.min(existing.quantity + 1, stock) : existing.quantity + 1;
+        const nextQuantity = existing.quantity + 1;
+        existing.quantity = stock > 0 ? Math.min(nextQuantity, stock) : nextQuantity;
         this.persistCart();
         return;
       }

@@ -1,5 +1,5 @@
 <template>
-  <section dir="rtl" lang="fa" class="min-h-screen bg-slate-50">
+  <section dir="rtl" lang="fa" class="min-h-screen bg-[var(--brand-sand)]">
     <div class="mx-auto w-full max-w-4xl px-6 py-10">
       <h1 class="text-2xl font-semibold text-slate-900">خلاصه پرداخت</h1>
       <div class="mt-6 grid gap-6 md:grid-cols-5">
@@ -15,7 +15,7 @@
                   {{ item.product.name }}
                 </h2>
                 <p class="text-xs text-slate-500">
-                  {{ item.product.size }} · {{ item.product.color }}
+                  سایز {{ item.product.size }} · رنگ {{ item.product.color }}
                 </p>
               </div>
               <span class="text-sm font-semibold text-slate-900">
@@ -24,6 +24,15 @@
             </div>
             <p class="mt-1 text-xs text-slate-500">
               تعداد: {{ item.quantity }} · {{ formatPrice(item.price) }} تومان برای هر عدد
+            </p>
+            <p v-if="Number(item.product?.stock) <= 0" class="mt-2 text-xs font-semibold text-rose-600">
+              ناموجود
+            </p>
+            <p
+              v-else-if="Number(item.product?.stock) < item.quantity"
+              class="mt-2 text-xs font-semibold text-rose-600"
+            >
+              موجودی کافی نیست
             </p>
           </div>
         </div>
@@ -41,15 +50,21 @@
             {{ errorMessage }}
           </div>
           <div
-            v-if="!cart.isAuthenticated"
-            class="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600"
+            v-else-if="hasStockIssues"
+            class="mb-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
           >
-            <p>Sign in to place your order.</p>
+            برخی اقلام ناموجود یا با موجودی ناکافی هستند. لطفا سبد خرید را بررسی کنید.
+          </div>
+          <div
+            v-if="!cart.isAuthenticated"
+            class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600"
+          >
+            <p>برای ثبت سفارش ابتدا وارد حساب شوید.</p>
             <RouterLink
               to="/login"
               class="mt-2 inline-flex text-sm font-semibold text-slate-900"
             >
-              Go to login
+              ورود به حساب
             </RouterLink>
           </div>
           <div class="rounded-2xl border border-slate-200 bg-white p-6">
@@ -71,7 +86,7 @@
             </div>
             <button
               class="mt-5 w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
-              :disabled="!cart.cartItems.length || !cart.isAuthenticated || isSubmitting"
+              :disabled="!cart.cartItems.length || !cart.isAuthenticated || isSubmitting || hasStockIssues"
               @click="handlePlaceOrder"
             >
               ثبت سفارش
@@ -84,7 +99,7 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { useCartStore } from "@/stores/cart";
 
@@ -94,6 +109,14 @@ const router = useRouter();
 const isSubmitting = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
+
+const hasStockIssues = computed(() =>
+  cart.cartItems.some(
+    (item) =>
+      Number(item.product?.stock) <= 0 ||
+      Number(item.product?.stock) < item.quantity
+  )
+);
 
 const parseOrderError = (error) => {
   if (error?.response?.data) {
@@ -105,10 +128,10 @@ const parseOrderError = (error) => {
       return data.detail;
     }
     if (data.items) {
-      return "Some items are no longer available.";
+      return "برخی اقلام دیگر در دسترس نیستند.";
     }
   }
-  return error?.message || "Unable to place the order.";
+  return error?.message || "ثبت سفارش با مشکل مواجه شد.";
 };
 
 const handlePlaceOrder = async () => {
@@ -119,13 +142,17 @@ const handlePlaceOrder = async () => {
     return;
   }
   if (!cart.cartItems.length) {
-    errorMessage.value = "Your cart is empty.";
+    errorMessage.value = "سبد خرید خالی است.";
+    return;
+  }
+  if (hasStockIssues.value) {
+    errorMessage.value = "برخی اقلام ناموجود یا با موجودی ناکافی هستند.";
     return;
   }
   isSubmitting.value = true;
   try {
     const order = await cart.placeOrder();
-    successMessage.value = `Order #${order.id} placed successfully.`;
+    successMessage.value = `سفارش شماره ${order.id} با موفقیت ثبت شد.`;
   } catch (error) {
     errorMessage.value = parseOrderError(error);
   } finally {

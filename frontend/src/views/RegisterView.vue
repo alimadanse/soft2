@@ -2,13 +2,13 @@
   <section
     dir="rtl"
     lang="fa"
-    class="min-h-screen bg-gradient-to-b from-white via-slate-50 to-amber-50"
+    class="min-h-screen bg-gradient-to-b from-white via-amber-50 to-rose-50"
   >
     <div class="mx-auto flex w-full max-w-md flex-col gap-6 px-6 py-16">
       <div>
         <h1 class="text-3xl font-semibold text-slate-900">ساخت حساب کاربری</h1>
         <p class="mt-2 text-sm text-slate-600">
-          برای ذخیره سفارش‌ها و پرداخت سریع‌تر عضو شوید.
+          با ساخت حساب، پرداخت سریع‌تر و مدیریت سفارش‌ها را تجربه کنید.
         </p>
       </div>
       <div
@@ -31,7 +31,7 @@
           />
         </label>
         <label class="mt-4 block text-xs font-semibold uppercase text-slate-500">
-          ایمیل
+          ایمیل (اختیاری)
           <input
             v-model="email"
             type="email"
@@ -83,7 +83,7 @@ const parseRegisterError = (error) => {
       return data.detail;
     }
   }
-  return "Unable to create account.";
+  return "ساخت حساب ناموفق بود.";
 };
 
 const handleRegister = async () => {

@@ -1,22 +1,31 @@
 <template>
-  <section dir="rtl" lang="fa" class="min-h-screen bg-white">
+  <section dir="rtl" lang="fa" class="min-h-screen bg-[var(--brand-sand)]">
     <div class="mx-auto w-full max-w-4xl px-6 py-10">
       <h1 class="text-2xl font-semibold text-slate-900">سبد خرید شما</h1>
       <div v-if="cart.cartItems.length" class="mt-6 grid gap-6">
         <div
           v-for="item in cart.cartItems"
           :key="item.product.id"
-          class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+          class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
             <h2 class="text-lg font-semibold text-slate-900">
               {{ item.product.name }}
             </h2>
             <p class="text-sm text-slate-500">
-              {{ item.product.size }} · {{ item.product.color }}
+              سایز {{ item.product.size }} · رنگ {{ item.product.color }}
             </p>
             <p class="mt-1 text-sm font-semibold text-slate-900">
               {{ formatPrice(item.price) }} تومان
+            </p>
+            <p v-if="Number(item.product?.stock) <= 0" class="mt-2 text-xs font-semibold text-rose-600">
+              ناموجود
+            </p>
+            <p
+              v-else-if="Number(item.product?.stock) < item.quantity"
+              class="mt-2 text-xs font-semibold text-rose-600"
+            >
+              موجودی کافی نیست
             </p>
           </div>
           <div class="flex items-center gap-3">
@@ -24,6 +33,7 @@
               v-model.number="item.quantity"
               type="number"
               min="1"
+              :max="item.product?.stock || undefined"
               class="w-20 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700"
               @change="cart.updateQuantity(item.product.id, item.quantity)"
             />
@@ -34,6 +44,13 @@
               حذف
             </button>
           </div>
+        </div>
+
+        <div
+          v-if="hasStockIssues"
+          class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+        >
+          بعضی از کالاها ناموجود یا با موجودی ناکافی هستند. قبل از پرداخت موجودی را بررسی کنید.
         </div>
 
         <div class="rounded-2xl border border-slate-200 bg-white p-6">
@@ -54,17 +71,26 @@
         </div>
       </div>
       <div v-else class="mt-6 text-sm text-slate-500">
-        سبد خرید شما خالی است. محصولات را ببینید و موارد دلخواه را اضافه کنید.
+        سبد خرید شما خالی است. از بین محصولات موجود انتخاب کنید و خرید را شروع کنید.
       </div>
     </div>
   </section>
 </template>
 
 <script setup>
+import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import { useCartStore } from "@/stores/cart";
 
 const cart = useCartStore();
+
+const hasStockIssues = computed(() =>
+  cart.cartItems.some(
+    (item) =>
+      Number(item.product?.stock) <= 0 ||
+      Number(item.product?.stock) < item.quantity
+  )
+);
 
 const formatPrice = (value) => {
   const price = Number(value);

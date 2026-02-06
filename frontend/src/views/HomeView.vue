@@ -1,10 +1,10 @@
 <template>
   <section dir="rtl" lang="fa" class="relative min-h-screen overflow-hidden">
     <div
-      class="pointer-events-none absolute -top-24 left-8 h-56 w-56 rounded-full bg-amber-200/40 blur-3xl"
+      class="pointer-events-none absolute -top-24 left-8 h-56 w-56 rounded-full bg-amber-200/40 blur-3xl animate-float-soft"
     ></div>
     <div
-      class="pointer-events-none absolute top-24 right-0 h-72 w-72 rounded-full bg-emerald-200/40 blur-3xl"
+      class="pointer-events-none absolute top-24 right-0 h-72 w-72 rounded-full bg-emerald-200/40 blur-3xl animate-float-soft"
     ></div>
     <div class="mx-auto w-full max-w-6xl px-6 py-12">
       <div class="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
@@ -53,7 +53,7 @@
         </div>
       </div>
 
-      <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div v-if="cart.filteredProducts.length" class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         <ProductCard
           v-for="(product, index) in cart.filteredProducts"
           :key="product.id"
@@ -61,6 +61,9 @@
           class="animate-fade-up"
           :style="{ animationDelay: `${index * 60}ms` }"
         />
+      </div>
+      <div v-else class="mt-12 rounded-2xl border border-dashed border-amber-200 bg-white/70 p-6 text-sm text-slate-600">
+        محصولی با این فیلترها پیدا نشد. فیلترها را تغییر دهید.
       </div>
     </div>
   </section>

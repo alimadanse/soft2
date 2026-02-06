@@ -2,13 +2,13 @@
   <section
     dir="rtl"
     lang="fa"
-    class="min-h-screen bg-gradient-to-b from-white via-slate-50 to-amber-50"
+    class="min-h-screen bg-gradient-to-b from-white via-amber-50 to-rose-50"
   >
     <div class="mx-auto flex w-full max-w-md flex-col gap-6 px-6 py-16">
       <div>
-        <h1 class="text-3xl font-semibold text-slate-900">خوش آمدید</h1>
+        <h1 class="text-3xl font-semibold text-slate-900">ورود به حساب</h1>
         <p class="mt-2 text-sm text-slate-600">
-          برای ادامه خرید یا مدیریت سفارش‌ها وارد شوید.
+          برای ادامه خرید، پیگیری موجودی و ثبت سفارش وارد حساب خود شوید.
         </p>
       </div>
       <div
@@ -74,7 +74,7 @@ const parseAuthError = (error) => {
       return data.detail;
     }
   }
-  return "Unable to sign in.";
+  return "ورود ناموفق بود.";
 };
 
 const handleLogin = async () => {
