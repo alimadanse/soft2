@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import Category, Order, OrderItem, Product
+from .models import Category, Order, OrderItem, Product, ProductVariant
 
 User = get_user_model()
 
@@ -19,6 +19,7 @@ class CategorySerializer(serializers.ModelSerializer):
 
 class ProductSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="category.name", read_only=True)
+    variants = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -34,13 +35,31 @@ class ProductSerializer(serializers.ModelSerializer):
             "size",
             "color",
             "is_active",
+            "variants",
             "created_at",
             "updated_at",
         )
 
+    def get_variants(self, obj: Product) -> list[dict]:
+        variants = obj.variants.filter(is_active=True).order_by("size", "color")
+        return [
+            {
+                "id": variant.id,
+                "size": variant.size,
+                "color": variant.color,
+                "stock": variant.stock,
+                "price": str(variant.price),
+                "is_available": variant.stock > 0,
+            }
+            for variant in variants
+        ]
+
 
 class OrderItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)
+    variant_id = serializers.IntegerField(source="variant.id", read_only=True)
+    variant_size = serializers.CharField(source="variant.size", read_only=True)
+    variant_color = serializers.CharField(source="variant.color", read_only=True)
     subtotal = serializers.SerializerMethodField()
 
     class Meta:
@@ -49,11 +68,18 @@ class OrderItemSerializer(serializers.ModelSerializer):
             "id",
             "order",
             "product",
+            "variant",
             "product_name",
+            "variant_id",
+            "variant_size",
+            "variant_color",
             "quantity",
             "price",
             "subtotal",
         )
+        extra_kwargs = {
+            "product": {"read_only": True},
+        }
 
     def get_subtotal(self, obj: OrderItem) -> float:
         return obj.subtotal
@@ -65,8 +91,8 @@ class OrderItemSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data: dict) -> OrderItem:
-        if "price" not in validated_data:
-            validated_data["price"] = validated_data["product"].price
+        if "price" not in validated_data and "variant" in validated_data:
+            validated_data["price"] = validated_data["variant"].price
         return super().create(validated_data)
 
 
@@ -84,14 +110,14 @@ class OrderSerializer(serializers.ModelSerializer):
 
 
 class OrderItemCreateSerializer(serializers.ModelSerializer):
-    product = serializers.PrimaryKeyRelatedField(
-        queryset=Product.objects.filter(is_active=True)
+    variant = serializers.PrimaryKeyRelatedField(
+        queryset=ProductVariant.objects.filter(is_active=True, product__is_active=True)
     )
     quantity = serializers.IntegerField(min_value=1)
 
     class Meta:
         model = OrderItem
-        fields = ("product", "quantity")
+        fields = ("variant", "quantity")
 
 
 class OrderCreateSerializer(serializers.ModelSerializer):
@@ -113,38 +139,41 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         user = request.user if request else None
         quantities: dict[int, int] = {}
         for item in items_data:
-            product_id = item["product"].id
-            quantities[product_id] = quantities.get(product_id, 0) + item["quantity"]
+            variant_id = item["variant"].id
+            quantities[variant_id] = quantities.get(variant_id, 0) + item["quantity"]
 
         with transaction.atomic():
-            products = Product.objects.select_for_update().filter(
+            variants = ProductVariant.objects.select_for_update().select_related(
+                "product"
+            ).filter(
                 id__in=quantities.keys()
             )
-            product_map = {product.id: product for product in products}
+            variant_map = {variant.id: variant for variant in variants}
             errors: dict[str, str] = {}
-            for product_id, quantity in quantities.items():
-                product = product_map.get(product_id)
-                if not product or not product.is_active:
-                    errors[str(product_id)] = "Product is unavailable."
+            for variant_id, quantity in quantities.items():
+                variant = variant_map.get(variant_id)
+                if not variant or not variant.is_active or not variant.product.is_active:
+                    errors[str(variant_id)] = "Variant is unavailable."
                     continue
-                if quantity > product.stock:
-                    errors[str(product_id)] = (
-                        f"Only {product.stock} left in stock."
+                if quantity > variant.stock:
+                    errors[str(variant_id)] = (
+                        f"Only {variant.stock} left in stock."
                     )
             if errors:
                 raise serializers.ValidationError({"items": errors})
 
             order = Order.objects.create(user=user)
-            for product_id, quantity in quantities.items():
-                product = product_map[product_id]
+            for variant_id, quantity in quantities.items():
+                variant = variant_map[variant_id]
                 OrderItem.objects.create(
                     order=order,
-                    product=product,
+                    product=variant.product,
+                    variant=variant,
                     quantity=quantity,
-                    price=product.price,
+                    price=variant.price,
                 )
-                product.stock = max(0, product.stock - quantity)
-                product.save(update_fields=["stock"])
+                variant.stock = max(0, variant.stock - quantity)
+                variant.save(update_fields=["stock"])
 
         return order
 
@@ -196,12 +225,12 @@ class ProductViewSet(viewsets.ModelViewSet):
         filters.SearchFilter,
         filters.OrderingFilter,
     ]
-    filterset_fields = ["category", "size"]
-    search_fields = ["name", "description", "color"]
+    filterset_fields = ["category", "variants__size", "variants__color"]
+    search_fields = ["name", "description", "variants__color"]
     ordering_fields = ["price", "created_at"]
 
     def get_queryset(self):
-        queryset = Product.objects.select_related("category").order_by("-created_at")
+        queryset = Product.objects.select_related("category").prefetch_related("variants").order_by("-created_at")
         if self.request.user.is_staff:
             return queryset
         return queryset.filter(is_active=True)
@@ -219,7 +248,7 @@ class OrderViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return (
             Order.objects.filter(user=self.request.user)
-            .prefetch_related("items__product")
+            .prefetch_related("items__product", "items__variant")
             .order_by("-created_at")
         )
 
@@ -244,21 +273,21 @@ class OrderItemViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return OrderItem.objects.filter(order__user=self.request.user).select_related(
-            "order", "product"
+            "order", "product", "variant"
         )
 
     def perform_create(self, serializer: OrderItemSerializer) -> None:
         order = serializer.validated_data["order"]
-        product = serializer.validated_data["product"]
+        variant = serializer.validated_data["variant"]
         quantity = serializer.validated_data["quantity"]
         if order.user_id != self.request.user.id:
             raise serializers.ValidationError("Order does not belong to this user.")
         with transaction.atomic():
-            product = Product.objects.select_for_update().get(pk=product.id)
-            if quantity > product.stock:
+            variant = ProductVariant.objects.select_for_update().get(pk=variant.id)
+            if quantity > variant.stock:
                 raise serializers.ValidationError(
-                    {"quantity": f"Only {product.stock} left in stock."}
+                    {"quantity": f"Only {variant.stock} left in stock."}
                 )
-            serializer.save(price=product.price)
-            product.stock = max(0, product.stock - quantity)
-            product.save(update_fields=["stock"])
+            serializer.save(price=variant.price, product=variant.product, variant=variant)
+            variant.stock = max(0, variant.stock - quantity)
+            variant.save(update_fields=["stock"])

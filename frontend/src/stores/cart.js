@@ -16,12 +16,18 @@ const normalizeImageUrl = (image) => {
   return `${API_ROOT_URL}${prefix}${image}`;
 };
 
-const getStockValue = (product) => {
-  const stock = Number(product?.stock);
+const getStockValue = (target) => {
+  const stock = Number(target?.stock);
   return Number.isFinite(stock) ? stock : 0;
 };
 
-const isInStock = (product) => getStockValue(product) > 0;
+const isInStock = (target) => getStockValue(target) > 0;
+
+const normalizeVariant = (variant) => ({
+  ...variant,
+  stock: Number(variant.stock || 0),
+  price: Number(variant.price || 0),
+});
 
 const sanitizeCartItems = () => {
   try {
@@ -30,11 +36,11 @@ const sanitizeCartItems = () => {
       return [];
     }
     return raw
-      .filter((item) => item && item.product && item.product.id)
+      .filter((item) => item && item.product && item.product.id && item.variant)
       .map((item) => ({
         ...item,
         quantity: Math.max(1, Number(item.quantity) || 1),
-        price: Number(item.price || item.product?.price || 0),
+        price: Number(item.price || item.variant?.price || 0),
       }));
   } catch (error) {
     return [];
@@ -80,7 +86,8 @@ export const useCartStore = defineStore("cart", {
           !state.filters.categoryId ||
           product.category === state.filters.categoryId;
         const matchSize =
-          !state.filters.size || product.size === state.filters.size;
+          !state.filters.size ||
+          product.variants?.some((variant) => variant.size === state.filters.size);
         return matchCategory && matchSize;
       }),
   },
@@ -99,37 +106,48 @@ export const useCartStore = defineStore("cart", {
         .filter((item) => productMap.has(item.product.id))
         .map((item) => {
           const product = productMap.get(item.product.id);
-          const stock = getStockValue(product);
+          const variant = product.variants?.find(
+            (entry) => String(entry.id) === String(item.variant?.id || item.variantId)
+          );
+          if (!variant) {
+            return null;
+          }
+          const stock = getStockValue(variant);
           const baseQuantity = Math.max(1, Number(item.quantity) || 1);
-          const quantity = stock > 0 ? Math.min(baseQuantity, stock) : baseQuantity;
+          const quantity = stock > 0 ? Math.min(baseQuantity, stock) : 1;
           return {
             ...item,
             product,
+            variant,
             quantity,
-            price: Number(product.price || item.price || 0),
+            price: Number(variant.price || item.price || 0),
           };
-        });
+        })
+        .filter(Boolean);
       this.persistCart();
     },
     setProducts(products) {
       this.products = products.map((product) => ({
         ...product,
         image: normalizeImageUrl(product.image),
+        variants: (product.variants || []).map(normalizeVariant),
       }));
       this.syncCartWithProducts();
     },
     setFilters(filters) {
       this.filters = { ...this.filters, ...filters };
     },
-    addToCart(product) {
-      if (!isInStock(product)) {
+    addToCart(product, variant) {
+      if (!variant || !isInStock(variant)) {
         return;
       }
       const existing = this.cartItems.find(
-        (item) => item.product.id === product.id
+        (item) =>
+          item.product.id === product.id &&
+          String(item.variant?.id) === String(variant.id)
       );
       if (existing) {
-        const stock = getStockValue(existing.product);
+        const stock = getStockValue(existing.variant);
         if (stock > 0 && existing.quantity >= stock) {
           return;
         }
@@ -140,20 +158,23 @@ export const useCartStore = defineStore("cart", {
       }
       this.cartItems.push({
         product,
+        variant,
         quantity: 1,
-        price: Number(product.price || 0),
+        price: Number(variant.price || 0),
       });
       this.persistCart();
     },
-    updateQuantity(productId, quantity) {
+    updateQuantity(productId, variantId, quantity) {
       const item = this.cartItems.find(
-        (entry) => entry.product.id === productId
+        (entry) =>
+          entry.product.id === productId &&
+          String(entry.variant?.id) === String(variantId)
       );
       if (!item) {
         return;
       }
       const nextQuantity = Math.max(1, Number(quantity) || 1);
-      const maxStock = getStockValue(item.product);
+      const maxStock = getStockValue(item.variant);
       if (maxStock <= 0) {
         item.quantity = 1;
       } else {
@@ -161,9 +182,11 @@ export const useCartStore = defineStore("cart", {
       }
       this.persistCart();
     },
-    removeFromCart(productId) {
+    removeFromCart(productId, variantId) {
       this.cartItems = this.cartItems.filter(
-        (entry) => entry.product.id !== productId
+        (entry) =>
+          entry.product.id !== productId ||
+          String(entry.variant?.id) !== String(variantId)
       );
       this.persistCart();
     },
@@ -196,6 +219,7 @@ export const useCartStore = defineStore("cart", {
       this.products = response.data.map((product) => ({
         ...product,
         image: normalizeImageUrl(product.image),
+        variants: (product.variants || []).map(normalizeVariant),
       }));
       this.syncCartWithProducts();
     },
@@ -204,20 +228,20 @@ export const useCartStore = defineStore("cart", {
         throw new Error("سبد خرید خالی است.");
       }
       const outOfStockItems = this.cartItems.filter(
-        (item) => getStockValue(item.product) <= 0
+        (item) => getStockValue(item.variant) <= 0
       );
       if (outOfStockItems.length) {
         throw new Error("برخی کالاها ناموجود هستند. سبد خرید را به‌روزرسانی کنید.");
       }
       const insufficientItems = this.cartItems.filter(
-        (item) => getStockValue(item.product) < item.quantity
+        (item) => getStockValue(item.variant) < item.quantity
       );
       if (insufficientItems.length) {
         throw new Error("موجودی برخی کالاها کافی نیست.");
       }
       const payload = {
         items: this.cartItems.map((item) => ({
-          product: item.product.id,
+          variant: item.variant.id,
           quantity: item.quantity,
         })),
       };

@@ -13,16 +13,16 @@
               {{ item.product.name }}
             </h2>
             <p class="text-sm text-slate-500">
-              سایز {{ item.product.size }} · رنگ {{ item.product.color }}
+              سایز {{ item.variant?.size }} · رنگ {{ item.variant?.color }}
             </p>
             <p class="mt-1 text-sm font-semibold text-slate-900">
               {{ formatPrice(item.price) }} تومان
             </p>
-            <p v-if="Number(item.product?.stock) <= 0" class="mt-2 text-xs font-semibold text-rose-600">
+            <p v-if="Number(item.variant?.stock) <= 0" class="mt-2 text-xs font-semibold text-rose-600">
               ناموجود
             </p>
             <p
-              v-else-if="Number(item.product?.stock) < item.quantity"
+              v-else-if="Number(item.variant?.stock) < item.quantity"
               class="mt-2 text-xs font-semibold text-rose-600"
             >
               موجودی کافی نیست
@@ -33,13 +33,13 @@
               v-model.number="item.quantity"
               type="number"
               min="1"
-              :max="item.product?.stock || undefined"
+              :max="item.variant?.stock || undefined"
               class="w-20 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700"
-              @change="cart.updateQuantity(item.product.id, item.quantity)"
+              @change="cart.updateQuantity(item.product.id, item.variant?.id, item.quantity)"
             />
             <button
               class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold uppercase text-slate-600 transition hover:border-slate-400"
-              @click="cart.removeFromCart(item.product.id)"
+              @click="cart.removeFromCart(item.product.id, item.variant?.id)"
             >
               حذف
             </button>
@@ -87,8 +87,8 @@ const cart = useCartStore();
 const hasStockIssues = computed(() =>
   cart.cartItems.some(
     (item) =>
-      Number(item.product?.stock) <= 0 ||
-      Number(item.product?.stock) < item.quantity
+      Number(item.variant?.stock) <= 0 ||
+      Number(item.variant?.stock) < item.quantity
   )
 );
 

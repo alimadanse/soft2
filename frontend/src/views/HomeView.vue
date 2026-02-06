@@ -98,9 +98,11 @@ const categories = computed(() => {
 const sizes = computed(() => {
   const set = new Set();
   cart.products.forEach((product) => {
-    if (product.size) {
-      set.add(product.size);
-    }
+    (product.variants || []).forEach((variant) => {
+      if (variant.size) {
+        set.add(variant.size);
+      }
+    });
   });
   return Array.from(set);
 });

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Category, Order, OrderItem, Product
+from .models import Category, Order, OrderItem, Product, ProductVariant
 
 
 @admin.register(Category)
@@ -9,11 +9,17 @@ class CategoryAdmin(admin.ModelAdmin):
     search_fields = ("name", "slug")
 
 
+class ProductVariantInline(admin.TabularInline):
+    model = ProductVariant
+    extra = 1
+
+
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ("name", "category", "price", "stock", "size", "color", "is_active")
-    list_filter = ("category", "size", "color", "is_active")
+    list_display = ("name", "category", "price", "is_active")
+    list_filter = ("category", "is_active")
     search_fields = ("name", "description")
+    inlines = [ProductVariantInline]
 
 
 class OrderItemInline(admin.TabularInline):

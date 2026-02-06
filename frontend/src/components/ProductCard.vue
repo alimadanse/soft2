@@ -16,7 +16,7 @@
         بدون تصویر
       </div>
       <div
-        v-if="!isInStock"
+        v-if="!hasAvailableVariant"
         class="absolute inset-0 flex items-center justify-center bg-slate-900/50 text-sm font-semibold text-white"
       >
         ناموجود
@@ -36,11 +36,11 @@
           <span
             class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700"
           >
-            {{ formatPrice(product.price) }} تومان
+            {{ priceLabel }} تومان
           </span>
           <span
             class="rounded-full px-3 py-1 text-[11px] font-semibold"
-            :class="isInStock ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'"
+            :class="hasAvailableVariant ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'"
           >
             {{ stockLabel }}
           </span>
@@ -51,21 +51,21 @@
       </p>
       <div class="mt-3 flex flex-wrap gap-2 text-xs text-slate-600">
         <span class="rounded-full bg-white/80 px-2 py-1">
-          سایز: {{ product.size }}
+          سایز: {{ sizeLabel }}
         </span>
         <span class="rounded-full bg-white/80 px-2 py-1">
-          رنگ: {{ product.color }}
+          رنگ: {{ colorLabel }}
         </span>
         <span class="rounded-full bg-white/80 px-2 py-1">
-          موجودی: {{ product.stock }}
+          موجودی: {{ totalStock }}
         </span>
       </div>
       <button
         class="mt-4 w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
-        :disabled="!isInStock"
-        @click="addToCart"
+        :disabled="!hasAvailableVariant"
+        @click="handleAction"
       >
-        {{ isInStock ? "افزودن به سبد خرید" : "ناموجود" }}
+        {{ actionLabel }}
       </button>
     </div>
   </article>
@@ -73,6 +73,7 @@
 
 <script setup>
 import { computed } from "vue";
+import { useRouter } from "vue-router";
 import { useCartStore } from "@/stores/cart";
 
 const props = defineProps({
@@ -83,18 +84,72 @@ const props = defineProps({
 });
 
 const cart = useCartStore();
+const router = useRouter();
 
-const isInStock = computed(() => Number(props.product?.stock) > 0);
-
-const stockLabel = computed(() =>
-  isInStock.value ? `موجود (${props.product.stock})` : "ناموجود"
+const variants = computed(() => props.product?.variants || []);
+const hasAvailableVariant = computed(() =>
+  variants.value.some((variant) => Number(variant.stock) > 0)
+);
+const singleVariant = computed(() =>
+  variants.value.length === 1 ? variants.value[0] : null
 );
 
-const addToCart = () => {
-  if (!isInStock.value) {
+const totalStock = computed(() =>
+  variants.value.reduce((sum, variant) => sum + Number(variant.stock || 0), 0)
+);
+
+const sizeLabel = computed(() => {
+  const sizes = new Set(variants.value.map((variant) => variant.size));
+  if (!sizes.size) {
+    return "نامشخص";
+  }
+  return sizes.size > 2 ? "متنوع" : Array.from(sizes).join("، ");
+});
+
+const colorLabel = computed(() => {
+  const colors = new Set(variants.value.map((variant) => variant.color));
+  if (!colors.size) {
+    return "نامشخص";
+  }
+  return colors.size > 2 ? "متنوع" : Array.from(colors).join("، ");
+});
+
+const priceLabel = computed(() => {
+  if (!variants.value.length) {
+    return formatPrice(props.product.price);
+  }
+  const prices = variants.value.map((variant) => Number(variant.price || 0));
+  const minPrice = Math.min(...prices);
+  const maxPrice = Math.max(...prices);
+  if (minPrice === maxPrice) {
+    return formatPrice(minPrice);
+  }
+  return `${formatPrice(minPrice)} تا ${formatPrice(maxPrice)}`;
+});
+
+const stockLabel = computed(() =>
+  hasAvailableVariant.value ? "موجود" : "ناموجود"
+);
+
+const actionLabel = computed(() => {
+  if (!hasAvailableVariant.value) {
+    return "ناموجود";
+  }
+  if (singleVariant.value) {
+    return "افزودن به سبد خرید";
+  }
+  return "انتخاب سایز و رنگ";
+});
+
+const handleAction = () => {
+  if (!hasAvailableVariant.value) {
     return;
   }
-  cart.addToCart(props.product);
+  if (singleVariant.value) {
+    cart.addToCart(props.product, singleVariant.value);
+  } else {
+    router.push({ name: "product-detail", params: { id: props.product.id } });
+  }
 };
 
 const formatPrice = (value) => {

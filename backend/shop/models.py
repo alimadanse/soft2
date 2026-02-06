@@ -19,14 +19,31 @@ class Product(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2)
     stock = models.PositiveIntegerField(default=0)
     image = models.ImageField(upload_to="products/", blank=True, null=True)
-    size = models.CharField(max_length=30)
-    color = models.CharField(max_length=30)
+    size = models.CharField(max_length=30, blank=True)
+    color = models.CharField(max_length=30, blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self) -> str:
         return self.name
+
+
+class ProductVariant(models.Model):
+    product = models.ForeignKey(
+        Product, related_name="variants", on_delete=models.CASCADE
+    )
+    size = models.CharField(max_length=30)
+    color = models.CharField(max_length=30)
+    stock = models.PositiveIntegerField(default=0)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        unique_together = ("product", "size", "color")
+
+    def __str__(self) -> str:
+        return f"{self.product.name} - {self.size} - {self.color}"
 
 
 class Order(models.Model):
@@ -63,15 +80,18 @@ class OrderItem(models.Model):
     product = models.ForeignKey(
         Product, related_name="order_items", on_delete=models.PROTECT
     )
+    variant = models.ForeignKey(
+        ProductVariant, related_name="order_items", on_delete=models.PROTECT
+    )
     quantity = models.PositiveIntegerField(default=1)
     price = models.DecimalField(max_digits=10, decimal_places=2)
 
     class Meta:
-        unique_together = ("order", "product")
+        unique_together = ("order", "variant")
 
     @property
     def subtotal(self) -> float:
         return float(self.quantity) * float(self.price)
 
     def __str__(self) -> str:
-        return f"{self.quantity} عدد {self.product.name}"
+        return f"{self.quantity} عدد {self.product.name} ({self.variant.size}/{self.variant.color})"

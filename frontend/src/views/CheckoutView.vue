@@ -15,7 +15,7 @@
                   {{ item.product.name }}
                 </h2>
                 <p class="text-xs text-slate-500">
-                  سایز {{ item.product.size }} · رنگ {{ item.product.color }}
+                  سایز {{ item.variant?.size }} · رنگ {{ item.variant?.color }}
                 </p>
               </div>
               <span class="text-sm font-semibold text-slate-900">
@@ -25,11 +25,11 @@
             <p class="mt-1 text-xs text-slate-500">
               تعداد: {{ item.quantity }} · {{ formatPrice(item.price) }} تومان برای هر عدد
             </p>
-            <p v-if="Number(item.product?.stock) <= 0" class="mt-2 text-xs font-semibold text-rose-600">
+            <p v-if="Number(item.variant?.stock) <= 0" class="mt-2 text-xs font-semibold text-rose-600">
               ناموجود
             </p>
             <p
-              v-else-if="Number(item.product?.stock) < item.quantity"
+              v-else-if="Number(item.variant?.stock) < item.quantity"
               class="mt-2 text-xs font-semibold text-rose-600"
             >
               موجودی کافی نیست
@@ -113,8 +113,8 @@ const successMessage = ref("");
 const hasStockIssues = computed(() =>
   cart.cartItems.some(
     (item) =>
-      Number(item.product?.stock) <= 0 ||
-      Number(item.product?.stock) < item.quantity
+      Number(item.variant?.stock) <= 0 ||
+      Number(item.variant?.stock) < item.quantity
   )
 );
 
